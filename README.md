@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="app/src/main/res/drawable/ic_launcher.png" width="110" height="110" alt="LockHyperClock"/>
+  <img src="app/src/main/res/drawable/ic_launcher.jpg" width="110" height="110" alt="LockHyperClock"/>
   <h1>LockHyperClock</h1>
   <p><b>LSPosed module for Xiaomi HyperOS 3</b> — keeps big lockscreen & Fullscreen AOD clocks big when notifications arrive.</p>
 </div>
