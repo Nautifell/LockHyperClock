@@ -1,11 +1,11 @@
 package com.custom.noclockshrink;
 
 import android.content.SharedPreferences;
-import java.lang.reflect.Field;
 import java.lang.reflect.Member;
 import java.lang.reflect.Method;
 import de.robv.android.xposed.IXposedHookLoadPackage;
 import de.robv.android.xposed.XC_MethodHook;
+import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 public class MainHook implements IXposedHookLoadPackage {
 
@@ -28,13 +28,12 @@ public class MainHook implements IXposedHookLoadPackage {
     }
 
     @Override
-    public void handleLoadPackage(Object lpparam) throws Throwable {
-        String pkgName = (String) lpparam.getClass().getField("packageName").get(lpparam);
-        if (!"com.android.systemui".equals(pkgName)) {
+    public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) throws Throwable {
+        if (!"com.android.systemui".equals(lpparam.packageName)) {
             return;
         }
 
-        ClassLoader cl = (ClassLoader) lpparam.getClass().getField("classLoader").get(lpparam);
+        ClassLoader cl = lpparam.classLoader;
         Class<?> bridge = Class.forName("de.robv.android.xposed.XposedBridge");
         Method hookMethod = bridge.getMethod("hookMethod", Member.class, XC_MethodHook.class);
 
