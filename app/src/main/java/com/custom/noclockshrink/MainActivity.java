@@ -56,7 +56,7 @@ public class MainActivity extends Activity {
         root.setPadding(dp(20), dp(48), dp(20), dp(32));
 
         TextView header = new TextView(this);
-        header.setText("NoClockShrink");
+        header.setText("LockHyperClock");
         header.setTextSize(TypedValue.COMPLEX_UNIT_SP, 32);
         header.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         header.setTextColor(textPrimary);
