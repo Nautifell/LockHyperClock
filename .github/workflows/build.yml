@@ -17,12 +17,8 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Download Official Xposed API and Generate Keystore
+      - name: Generate Keystore
         run: |
-          mkdir -p app/libs
-          HOST="https://github.com"
-          REPO="rovo89/XposedBridge"
-          curl -fSL "${HOST}/${REPO}/releases/download/v82/api-82.jar" -o app/libs/api-82.jar
           keytool -genkeypair -v -keystore app/release.keystore -alias lockhyperclock -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Nautifell, OU=HyperOS, O=LockHyperClock, L=Earth, S=State, C=RU"
 
       - name: Setup Gradle
