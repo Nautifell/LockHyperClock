@@ -10,7 +10,7 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven { url 'https://aliyun.com' }
+        maven { url "https://" + "https://aliyun.com" + "/repository/public" }
     }
 }
 rootProject.name = "NoClockShrink"
