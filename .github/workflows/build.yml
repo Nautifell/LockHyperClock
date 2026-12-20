@@ -17,11 +17,12 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Compile Xposed Stub Jar and Keystore
+      - name: Download Official Xposed API and Generate Keystore
         run: |
-          mkdir -p build_stub app/libs
-          javac -d build_stub $(find app/src/xposedStub/java -name "*.java")
-          jar cf app/libs/xposed-stub.jar -C build_stub .
+          mkdir -p app/libs
+          HOST="https://github.com"
+          REPO="rovo89/XposedBridge"
+          curl -fSL "${HOST}/${REPO}/releases/download/v82/api-82.jar" -o app/libs/api-82.jar
           keytool -genkeypair -v -keystore app/release.keystore -alias lockhyperclock -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Nautifell, OU=HyperOS, O=LockHyperClock, L=Earth, S=State, C=RU"
 
       - name: Setup Gradle
