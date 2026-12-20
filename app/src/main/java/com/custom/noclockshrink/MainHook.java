@@ -64,7 +64,17 @@ public class MainHook implements IXposedHookLoadPackage {
             staticHasNotificationField.setAccessible(true);
         } catch (Throwable ignored) {}
 
-        // Хук для методов, где 1-й boolean = hasNotification / focusNotification
+        // Геттер getHasNotification() -> всегда false
+        XC_MethodHook returnFalseHook = new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                if (!isEnabled()) return;
+                forceNoNotificationFields(param.thisObject);
+                param.setResult(false);
+            }
+        };
+
+        // 1-й boolean аргумент -> false
         XC_MethodHook firstArgHook = new XC_MethodHook() {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
@@ -82,7 +92,7 @@ public class MainHook implements IXposedHookLoadPackage {
             }
         };
 
-        // Хук для AOD-методов (doAnimationToAod(toAod, hasNotification), doAnimationToAodInner, setToState, updateTimeViewOnConfigChange), где 2-й boolean = hasNotification
+        // 2-й boolean аргумент -> false (для AOD и перерисовки)
         XC_MethodHook secondArgHook = new XC_MethodHook() {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
@@ -100,28 +110,41 @@ public class MainHook implements IXposedHookLoadPackage {
             }
         };
 
-        // 1. Контроллеры уведомлений и фокуса
+        // Главный контейнер часов: геттер, сеттер и слушатель смены часов (ловит медиаплеер и фоновые события!)
+        hookAllByName(cl, "com.android.keyguard.clock.KeyguardClockContainer", "getHasNotification", returnFalseHook);
         hookAllByName(cl, "com.android.keyguard.clock.KeyguardClockContainer", "setHasNotification", firstArgHook);
+        hookAllByName(cl, "com.android.keyguard.clock.KeyguardClockContainer$MiuiClockInfoListener$1", "clockChange", secondArgHook);
+
         hookAllByName(cl, "com.android.keyguard.clock.MiuiClockController", "setHasNotification", firstArgHook);
         hookAllByName(cl, "com.android.keyguard.clock.MiuiClockController", "setHasNotifications", firstArgHook);
         hookAllByName(cl, "com.android.keyguard.panel.KeyguardPanelViewController", "onUpdateNotificationState", firstArgHook);
 
-        // 2. AnimationHelper (уведомления + переход в AOD с уведомлениями/плеером!)
         hookAllByName(cl, "com.android.keyguard.clock.animation.AnimationHelper", "doAnimationToNotification", firstArgHook);
         hookAllByName(cl, "com.android.keyguard.clock.animation.AnimationHelper", "doAnimationToAod", secondArgHook);
 
-        // 3. Классы анимаций стилей часов
+        // Все классы анимаций стилей часов HyperOS 3
         String[] clockClasses = {
             "com.android.keyguard.clock.animation.ClockBaseAnimation",
             "com.android.keyguard.clock.animation.ColorAnimationBaseClock",
             "com.android.keyguard.clock.animation.oversize.OverSizeAnimation",
             "com.android.keyguard.clock.animation.rhombus.RhombusDefaultClockAnimation",
+            "com.android.keyguard.clock.animation.rhombus.RhombusCopperplateClockAnimation",
+            "com.android.keyguard.clock.animation.classic.ClassicClockAnimation",
             "com.android.keyguard.clock.animation.classic.ClassicMaxClockAnimation",
-            "com.android.keyguard.clock.animation.magazine.MagazineBaseClockAnimation"
+            "com.android.keyguard.clock.animation.classic.ClassicPlusClockAnimation",
+            "com.android.keyguard.clock.animation.magazine.MagazineBaseClockAnimation",
+            "com.android.keyguard.clock.animation.magazine.MagazineAClockAnimation",
+            "com.android.keyguard.clock.animation.magazine.MagazineBClockAnimation",
+            "com.android.keyguard.clock.animation.magazine.MagazineCClockAnimation",
+            "com.android.keyguard.clock.animation.eastern.EasternBAnimation",
+            "com.android.keyguard.clock.animation.eastern.EasterArtACClockBaseAnimation",
+            "com.android.keyguard.clock.animation.padexclusive.PadExclusiveAnimation",
+            "com.android.keyguard.clock.animation.TinyClockBaseAnimation"
         };
 
         String[] firstArgMethods = {
             "doAnimationToNotification",
+            "setToNotification",
             "updateFocusNotification",
             "initClockViews"
         };
@@ -131,7 +154,8 @@ public class MainHook implements IXposedHookLoadPackage {
             "doAnimationToFullScreenAod",
             "doAnimationToAodInner",
             "setToState",
-            "updateTimeViewOnConfigChange"
+            "updateTimeViewOnConfigChange",
+            "doViewAnimation"
         };
 
         for (String clsName : clockClasses) {
