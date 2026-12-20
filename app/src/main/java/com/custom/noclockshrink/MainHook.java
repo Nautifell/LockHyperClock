@@ -75,7 +75,8 @@ public class MainHook implements IXposedHookLoadPackage {
                     // Если второй аргумент boolean (doAnimationToAodInner(boolean, boolean), setToState(boolean, boolean), updateTimeViewOnConfigChange(int, boolean)) -> false
                     if (param.args.length > 1 && param.args[1] instanceof Boolean && Boolean.TRUE.equals(param.args[1])) {
                         // Не трогаем второй boolean только если это fromKeyguard в doAnimationToNotification(boolean, boolean)
-                        if (!(param.args[0] instanceof Boolean && param.method.getName().equals("doAnimationToNotification"))) {
+                    if (!(param.args[0] instanceof Boolean && param.args[1] instanceof Boolean)) {
+
                             param.args[1] = false;
                         }
                     }
