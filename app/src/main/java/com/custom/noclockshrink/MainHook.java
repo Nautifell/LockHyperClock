@@ -1,73 +1,69 @@
 package com.custom.noclockshrink;
 
+import android.content.SharedPreferences;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import de.robv.android.xposed.IXposedHookLoadPackage;
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XSharedPreferences;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
-import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 public class MainHook implements IXposedHookLoadPackage {
 
-    private static XSharedPreferences prefs;
+    private static Object prefs;
 
     private static boolean isEnabled() {
-        if (prefs == null) {
-            prefs = new XSharedPreferences("com.custom.noclockshrink", "settings");
-            prefs.makeWorldReadable();
-        } else {
-            prefs.reload();
+        try {
+            if (prefs == null) {
+                Class<?> xPrefsCls = Class.forName("de.robv.android.xposed.XSharedPreferences");
+                Constructor<?> ctor = xPrefsCls.getConstructor(String.class, String.class);
+                prefs = ctor.newInstance("com.custom.noclockshrink", "settings");
+                Method makeReadable = xPrefsCls.getMethod("makeWorldReadable");
+                makeReadable.invoke(prefs);
+            } else {
+                Method reload = prefs.getClass().getMethod("reload");
+                reload.invoke(prefs);
+            }
+            return ((SharedPreferences) prefs).getBoolean("prevent_clock_shrink", true);
+        } catch (Throwable t) {
+            return true;
         }
-        return prefs.getBoolean("prevent_clock_shrink", true);
     }
 
     @Override
-    public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
-        if (!"com.android.systemui".equals(lpparam.packageName)) {
+    public void handleLoadPackage(Object lpparam) throws Throwable {
+        Field pkgField = lpparam.getClass().getField("packageName");
+        String pkgName = (String) pkgField.get(lpparam);
+        if (!"com.android.systemui".equals(pkgName)) {
             return;
         }
 
-        ClassLoader cl = lpparam.classLoader;
+        Field clField = lpparam.getClass().getField("classLoader");
+        ClassLoader cl = (ClassLoader) clField.get(lpparam);
+
+        Class<?> xposedBridge = Class.forName("de.robv.android.xposed.XposedBridge");
+        Class<?> callbackCls = Class.forName("de.robv.android.xposed.XC_MethodHook");
+        Method hookMethod = xposedBridge.getMethod("hookMethod", java.lang.reflect.Member.class, callbackCls);
+
+        Object hookCallback = createBeforeHook(callbackCls);
 
         try {
-            Class<?> animHelper = XposedHelpers.findClass(
-                    "com.android.keyguard.clock.animation.AnimationHelper", cl);
-            XposedHelpers.findAndHookMethod(animHelper, "doAnimationToNotification",
-                    boolean.class, boolean.class, new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) {
-                            if (isEnabled() && Boolean.TRUE.equals(param.args[0])) {
-                                param.args[0] = false;
-                            }
-                        }
-                    });
-        } catch (Throwable t) {
-            XposedBridge.log("NoClockShrink: AnimationHelper hook error: " + t);
-        }
+            Class<?> animHelper = Class.forName("com.android.keyguard.clock.animation.AnimationHelper", false, cl);
+            Method m = animHelper.getDeclaredMethod("doAnimationToNotification", boolean.class, boolean.class);
+            hookMethod.invoke(null, m, hookCallback);
+        } catch (Throwable ignored) {}
 
         try {
-            Class<?> baseAnim = XposedHelpers.findClass(
-                    "com.android.keyguard.clock.animation.ClockBaseAnimation", cl);
-            XposedHelpers.findAndHookMethod(baseAnim, "doAnimationToNotification",
-                    boolean.class, new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) {
-                            if (isEnabled() && Boolean.TRUE.equals(param.args[0])) {
-                                param.args[0] = false;
-                            }
-                        }
-                    });
-            XposedHelpers.findAndHookMethod(baseAnim, "doAnimationToNotification",
-                    boolean.class, boolean.class, new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) {
-                            if (isEnabled() && Boolean.TRUE.equals(param.args[0])) {
-                                param.args[0] = false;
-                            }
-                        }
-                    });
-        } catch (Throwable t) {
-            XposedBridge.log("NoClockShrink: ClockBaseAnimation hook error: " + t);
-        }
+            Class<?> baseAnim = Class.forName("com.android.keyguard.clock.animation.ClockBaseAnimation", false, cl);
+            Method m1 = baseAnim.getDeclaredMethod("doAnimationToNotification", boolean.class);
+            Method m2 = baseAnim.getDeclaredMethod("doAnimationToNotification", boolean.class, boolean.class);
+            hookMethod.invoke(null, m1, hookCallback);
+            hookMethod.invoke(null, m2, hookCallback);
+        } catch (Throwable ignored) {}
+    }
+
+    private Object createBeforeHook(Class<?> callbackCls) throws Throwable {
+        // Используем стандартный сабкласс через обёртку XposedBridge
+        return Class.forName("com.custom.noclockshrink.HookWrapper")
+                .getConstructor().newInstance();
     }
 }
