@@ -17,8 +17,11 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Generate Release Keystore
+      - name: Compile Xposed Stub Jar and Keystore
         run: |
+          mkdir -p build_stub app/libs
+          javac -d build_stub $(find app/src/xposedStub/java -name "*.java")
+          jar cf app/libs/xposed-stub.jar -C build_stub .
           keytool -genkeypair -v -keystore app/release.keystore -alias lockhyperclock -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Nautifell, OU=HyperOS, O=LockHyperClock, L=Earth, S=State, C=RU"
 
       - name: Setup Gradle
