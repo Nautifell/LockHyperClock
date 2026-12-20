@@ -22,6 +22,6 @@
 3. Restart **System UI** and lock the screen.
 
 ### Credits
-* **nautifell** — idea, reverse engineering & testing
+* **nautifell** — idea, coding, reverse-engineering & testing
 * **Gemini** — vibe-coding & architecture
 * **GitHub Actions** — cloud builds
