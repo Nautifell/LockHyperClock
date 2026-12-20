@@ -1,28 +1,26 @@
 package com.custom.noclockshrink;
 
-import android.content.SharedPreferences;
 import java.lang.reflect.Field;
-import java.lang.reflect.Member;
 import java.lang.reflect.Method;
 import de.robv.android.xposed.IXposedHookLoadPackage;
 import de.robv.android.xposed.XC_MethodHook;
+import de.robv.android.xposed.XSharedPreferences;
+import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 public class MainHook implements IXposedHookLoadPackage {
 
-    private static Object prefs;
+    private static XSharedPreferences prefs;
 
-    private static boolean isEnabled(ClassLoader xposedCl) {
+    private static boolean isEnabled() {
         try {
             if (prefs == null) {
-                Class<?> xPrefsCls = Class.forName("de.robv.android.xposed.XSharedPreferences", true, xposedCl);
-                prefs = xPrefsCls.getConstructor(String.class, String.class)
-                        .newInstance("com.custom.noclockshrink", "settings");
-                xPrefsCls.getMethod("makeWorldReadable").invoke(prefs);
+                prefs = new XSharedPreferences("com.custom.noclockshrink", "settings");
+                prefs.makeWorldReadable();
             } else {
-                prefs.getClass().getMethod("reload").invoke(prefs);
+                prefs.reload();
             }
-            return ((SharedPreferences) prefs).getBoolean("prevent_clock_shrink", true);
+            return prefs.getBoolean("prevent_clock_shrink", true);
         } catch (Throwable t) {
             return true;
         }
@@ -51,18 +49,14 @@ public class MainHook implements IXposedHookLoadPackage {
             return;
         }
 
-        final ClassLoader cl = lpparam.classLoader;
-        final ClassLoader xposedCl = IXposedHookLoadPackage.class.getClassLoader();
-        Class<?> bridge = Class.forName("de.robv.android.xposed.XposedBridge", true, xposedCl);
-        Method hookMethod = bridge.getMethod("hookMethod", Member.class, XC_MethodHook.class);
-        Method logMethod = bridge.getMethod("log", String.class);
+        XposedBridge.log("LockHyperClock: SystemUI loaded, installing direct hooks...");
 
-        logMethod.invoke(null, "LockHyperClock: SystemUI loaded, installing hooks...");
+        final ClassLoader cl = lpparam.classLoader;
 
         XC_MethodHook clockAnimHook = new XC_MethodHook() {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
-                if (!isEnabled(xposedCl)) return;
+                if (!isEnabled()) return;
 
                 forceNoNotificationFields(param.thisObject);
 
@@ -80,8 +74,8 @@ public class MainHook implements IXposedHookLoadPackage {
         };
 
         // Главный источник сигнала для всех часов HyperOS 3
-        hookAllByName(cl, "com.android.keyguard.clock.KeyguardClockContainer", "setHasNotification", hookMethod, clockAnimHook, logMethod);
-        hookAllByName(cl, "com.android.keyguard.clock.animation.AnimationHelper", "doAnimationToNotification", hookMethod, clockAnimHook, logMethod);
+        hookAllByName(cl, "com.android.keyguard.clock.KeyguardClockContainer", "setHasNotification", clockAnimHook);
+        hookAllByName(cl, "com.android.keyguard.clock.animation.AnimationHelper", "doAnimationToNotification", clockAnimHook);
 
         // Классы анимаций часов
         String[] clockClasses = {
@@ -102,19 +96,18 @@ public class MainHook implements IXposedHookLoadPackage {
 
         for (String clsName : clockClasses) {
             for (String mName : methods) {
-                hookAllByName(cl, clsName, mName, hookMethod, clockAnimHook, logMethod);
+                hookAllByName(cl, clsName, mName, clockAnimHook);
             }
         }
     }
 
-    private void hookAllByName(ClassLoader cl, String className, String methodName,
-                               Method hookMethod, XC_MethodHook callback, Method logMethod) {
+    private void hookAllByName(ClassLoader cl, String className, String methodName, XC_MethodHook callback) {
         try {
             Class<?> clazz = Class.forName(className, false, cl);
             for (Method m : clazz.getDeclaredMethods()) {
                 if (m.getName().equals(methodName)) {
-                    hookMethod.invoke(null, m, callback);
-                    logMethod.invoke(null, "LockHyperClock: Hooked " + className + "." + methodName);
+                    XposedBridge.hookMethod(m, callback);
+                    XposedBridge.log("LockHyperClock: Hooked " + className + "." + methodName);
                 }
             }
         } catch (Throwable ignored) {}
