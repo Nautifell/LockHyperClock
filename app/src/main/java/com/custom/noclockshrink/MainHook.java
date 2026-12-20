@@ -57,9 +57,8 @@ public class MainHook implements IXposedHookLoadPackage {
         Method hookMethod = bridge.getMethod("hookMethod", Member.class, XC_MethodHook.class);
         Method logMethod = bridge.getMethod("log", String.class);
 
-        logMethod.invoke(null, "LockHyperClock: SystemUI loaded, installing v2 hooks...");
+        logMethod.invoke(null, "LockHyperClock: SystemUI loaded, installing hooks...");
 
-        // Универсальный хук: обнуляет поля mHasNotification / mTemplateHasNotify + подменяет boolean аргументы
         XC_MethodHook clockAnimHook = new XC_MethodHook() {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
@@ -68,15 +67,11 @@ public class MainHook implements IXposedHookLoadPackage {
                 forceNoNotificationFields(param.thisObject);
 
                 if (param.args != null && param.args.length > 0) {
-                    // Если первый аргумент boolean (doAnimationToNotification(boolean, ...)) -> false
                     if (param.args[0] instanceof Boolean && Boolean.TRUE.equals(param.args[0])) {
                         param.args[0] = false;
                     }
-                    // Если второй аргумент boolean (doAnimationToAodInner(boolean, boolean), setToState(boolean, boolean), updateTimeViewOnConfigChange(int, boolean)) -> false
                     if (param.args.length > 1 && param.args[1] instanceof Boolean && Boolean.TRUE.equals(param.args[1])) {
-                        // Не трогаем второй boolean только если это fromKeyguard в doAnimationToNotification(boolean, boolean)
-                    if (!(param.args[0] instanceof Boolean && param.args[1] instanceof Boolean)) {
-
+                        if (!(param.args[0] instanceof Boolean && param.args[1] instanceof Boolean)) {
                             param.args[1] = false;
                         }
                     }
@@ -84,24 +79,22 @@ public class MainHook implements IXposedHookLoadPackage {
             }
         };
 
-        // 1. Главный контроллер AnimationHelper
+        // Главный источник сигнала для всех часов HyperOS 3
+        hookAllByName(cl, "com.android.keyguard.clock.KeyguardClockContainer", "setHasNotification", hookMethod, clockAnimHook, logMethod);
         hookAllByName(cl, "com.android.keyguard.clock.animation.AnimationHelper", "doAnimationToNotification", hookMethod, clockAnimHook, logMethod);
-        hookAllByName(cl, "com.android.keyguard.clock.animation.AnimationHelper", "doAnimationToLockScreenWithNotification", hookMethod, clockAnimHook, logMethod);
 
-        // 2. Все базовые и наследные классы часов HyperOS 3
+        // Классы анимаций часов
         String[] clockClasses = {
             "com.android.keyguard.clock.animation.ClockBaseAnimation",
             "com.android.keyguard.clock.animation.ColorAnimationBaseClock",
             "com.android.keyguard.clock.animation.oversize.OverSizeAnimation",
             "com.android.keyguard.clock.animation.rhombus.RhombusDefaultClockAnimation",
             "com.android.keyguard.clock.animation.classic.ClassicMaxClockAnimation",
-            "com.android.keyguard.clock.animation.doodle.DoodleClockAnimation",
-            "com.android.keyguard.clock.animation.smartframe.SmartFrameClockAnimation"
+            "com.android.keyguard.clock.animation.magazine.MagazineBaseClockAnimation"
         };
 
         String[] methods = {
             "doAnimationToNotification",
-            "doAnimationToLockScreenWithNotification",
             "doAnimationToAodInner",
             "setToState",
             "updateTimeViewOnConfigChange"
