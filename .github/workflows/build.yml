@@ -17,10 +17,11 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Download Cat Banner
+      - name: Download Assets and Xposed API
         run: |
-          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/drawable app/libs
           curl -sL "https://cataas.com" -o app/src/main/res/drawable/cat_banner.jpg || true
+          curl -sL "https://github.com" -o app/libs/api-82.jar
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
