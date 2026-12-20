@@ -14,12 +14,6 @@ android {
         versionName "1.0"
     }
 
-    sourceSets {
-        xposedStub {
-            java.srcDirs = ['src/xposedStub/java']
-        }
-    }
-
     signingConfigs {
         release {
             storeFile file("release.keystore")
@@ -54,5 +48,5 @@ android {
 }
 
 dependencies {
-    compileOnly sourceSets.xposedStub.output
+    compileOnly files('libs/xposed-stub.jar')
 }
