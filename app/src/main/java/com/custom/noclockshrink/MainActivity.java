@@ -2,6 +2,7 @@ package com.custom.noclockshrink;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -17,11 +18,13 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 
 public class MainActivity extends Activity {
 
@@ -59,23 +62,59 @@ public class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(20), dp(24), dp(20), dp(32));
 
+        LinearLayout topRow = new LinearLayout(this);
+        topRow.setOrientation(LinearLayout.HORIZONTAL);
+        topRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        LinearLayout titleCol = new LinearLayout(this);
+        titleCol.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams titleColParams = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f);
+        titleCol.setPadding(0, 0, dp(12), 0);
+
         TextView header = new TextView(this);
         header.setText("LockHyperClock");
-        header.setTextSize(TypedValue.COMPLEX_UNIT_SP, 32);
+        header.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30);
         header.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         header.setTextColor(textPrimary);
-        root.addView(header);
+        titleCol.addView(header);
 
         TextView subHeader = new TextView(this);
         subHeader.setText("HyperOS 3 • LSPosed Module");
         subHeader.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         subHeader.setTextColor(accentBlue);
-        subHeader.setPadding(0, dp(4), 0, dp(20));
-        root.addView(subHeader);
+        subHeader.setPadding(0, dp(4), 0, 0);
+        titleCol.addView(subHeader);
 
-        LinearLayout catCard = createCard(cardColor, 24);
-        catCard.setPadding(0, 0, 0, 0);
+        TextView restartBtn = new TextView(this);
+        restartBtn.setText("↻ SystemUI");
+        restartBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        restartBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        restartBtn.setTextColor(accentBlue);
+        restartBtn.setPadding(dp(14), dp(9), dp(14), dp(9));
+        GradientDrawable btnBg = new GradientDrawable();
+        btnBg.setColor(cardColor);
+        btnBg.setCornerRadius(dp(16));
+        restartBtn.setBackground(btnBg);
+        restartBtn.setOnClickListener(v -> confirmRestartSystemUI());
+
+        topRow.addView(titleCol, titleColParams);
+        topRow.addView(restartBtn);
+        topRow.setPadding(0, 0, 0, dp(20));
+        root.addView(topRow);
+
+        FrameLayout catCard = new FrameLayout(this);
+        int borderPx = dp(2);
+        catCard.setPadding(borderPx, borderPx, borderPx, borderPx);
+        GradientDrawable catBg = new GradientDrawable();
+        catBg.setColor(cardColor);
+        catBg.setCornerRadius(dp(24));
+        catCard.setBackground(catBg);
         catCard.setClipToOutline(true);
+        LinearLayout.LayoutParams catCardParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(184));
+        catCardParams.bottomMargin = dp(14);
+        catCard.setLayoutParams(catCardParams);
 
         ImageView catView = new ImageView(this);
         int resId = getResources().getIdentifier("cat_banner", "drawable", getPackageName());
@@ -83,9 +122,12 @@ public class MainActivity extends Activity {
             catView.setImageResource(resId);
         }
         catView.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        LinearLayout.LayoutParams imgParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(180));
-        catCard.addView(catView, imgParams);
+        GradientDrawable innerMask = new GradientDrawable();
+        innerMask.setCornerRadius(dp(22));
+        catView.setBackground(innerMask);
+        catView.setClipToOutline(true);
+        catCard.addView(catView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         root.addView(catCard);
 
         LinearLayout switchCard = createCard(cardColor, 22);
@@ -123,7 +165,6 @@ public class MainActivity extends Activity {
         switchCard.addView(toggle);
         switchCard.setOnClickListener(v -> toggle.toggle());
         root.addView(switchCard);
-
         warningCard = createCard(cardColor, 22);
         warningTitle = new TextView(this);
         warningTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
@@ -159,6 +200,29 @@ public class MainActivity extends Activity {
         setContentView(scrollView);
 
         setupSystemBars(bgColor);
+    }
+
+    private void confirmRestartSystemUI() {
+        new AlertDialog.Builder(this)
+                .setTitle("Перезапуск SystemUI")
+                .setMessage("Перезагрузить системный интерфейс для применения изменений? Экран моргнёт на пару секунд.")
+                .setPositiveButton("Перезапустить", (dialog, which) -> restartSystemUI())
+                .setNegativeButton("Отмена", null)
+                .show();
+    }
+
+    private void restartSystemUI() {
+        new Thread(() -> {
+            try {
+                Process p = Runtime.getRuntime().exec(new String[]{"su", "-c", "killall com.android.systemui || pkill -f com.android.systemui"});
+                int exitCode = p.waitFor();
+                if (exitCode != 0) {
+                    runOnUiThread(() -> Toast.makeText(this, "Не удалось получить Root-права для рестарта SystemUI", Toast.LENGTH_SHORT).show());
+                }
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(this, "Root не найден — перезапустите SystemUI через LSPosed", Toast.LENGTH_SHORT).show());
+            }
+        }).start();
     }
 
     private void setupSystemBars(int bgColor) {
