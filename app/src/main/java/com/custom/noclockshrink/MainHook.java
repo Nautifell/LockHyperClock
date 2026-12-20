@@ -11,6 +11,7 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage;
 public class MainHook implements IXposedHookLoadPackage {
 
     private static XSharedPreferences prefs;
+    private static Field staticHasNotificationField;
 
     private static boolean isEnabled() {
         try {
@@ -27,10 +28,16 @@ public class MainHook implements IXposedHookLoadPackage {
     }
 
     private static void forceNoNotificationFields(Object target) {
+        try {
+            if (staticHasNotificationField != null) {
+                staticHasNotificationField.setBoolean(null, false);
+            }
+        } catch (Throwable ignored) {}
+
         if (target == null) return;
         Class<?> cls = target.getClass();
         while (cls != null && cls != Object.class) {
-            for (String fieldName : new String[]{"mHasNotification", "mTemplateHasNotify", "hasNotification"}) {
+            for (String fieldName : new String[]{"mHasNotification", "mTemplateHasNotify", "hasNotification", "mHasFocusNotification"}) {
                 try {
                     Field f = cls.getDeclaredField(fieldName);
                     if (f.getType() == boolean.class) {
@@ -51,22 +58,20 @@ public class MainHook implements IXposedHookLoadPackage {
 
         final ClassLoader cl = lpparam.classLoader;
 
-        XC_MethodHook clockAnimHook = new XC_MethodHook() {
+        try {
+            Class<?> baseAnimCls = Class.forName("com.android.keyguard.clock.animation.ClockBaseAnimation", false, cl);
+            staticHasNotificationField = baseAnimCls.getDeclaredField("mHasNotification");
+            staticHasNotificationField.setAccessible(true);
+        } catch (Throwable ignored) {}
+
+        // Хук для методов, где 1-й boolean = hasNotification / focusNotification
+        XC_MethodHook firstArgHook = new XC_MethodHook() {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
                 if (!isEnabled()) return;
-
                 forceNoNotificationFields(param.thisObject);
-
-                if (param.args != null && param.args.length > 0) {
-                    if (param.args[0] instanceof Boolean && Boolean.TRUE.equals(param.args[0])) {
-                        param.args[0] = false;
-                    }
-                    if (param.args.length > 1 && param.args[1] instanceof Boolean && Boolean.TRUE.equals(param.args[1])) {
-                        if (!(param.args[0] instanceof Boolean && param.args[1] instanceof Boolean)) {
-                            param.args[1] = false;
-                        }
-                    }
+                if (param.args != null && param.args.length > 0 && param.args[0] instanceof Boolean && Boolean.TRUE.equals(param.args[0])) {
+                    param.args[0] = false;
                 }
             }
 
@@ -77,15 +82,35 @@ public class MainHook implements IXposedHookLoadPackage {
             }
         };
 
-        // Главный источник сигнала для всех часов HyperOS 3
-        hookAllByName(cl, "com.android.keyguard.clock.KeyguardClockContainer", "setHasNotification", clockAnimHook);
-        hookAllByName(cl, "com.android.keyguard.clock.KeyguardClockContainer", "onFinishInflate", clockAnimHook);
-        hookAllByName(cl, "com.android.keyguard.clock.KeyguardClockContainer", "onAttachedToWindow", clockAnimHook);
-        hookAllByName(cl, "com.android.keyguard.clock.KeyguardClockContainer", "updateClockView", clockAnimHook);
-        hookAllByName(cl, "com.android.keyguard.clock.MiuiClockController", "updateClockView", clockAnimHook);
-        hookAllByName(cl, "com.android.keyguard.clock.animation.AnimationHelper", "doAnimationToNotification", clockAnimHook);
+        // Хук для AOD-методов (doAnimationToAod(toAod, hasNotification), doAnimationToAodInner, setToState, updateTimeViewOnConfigChange), где 2-й boolean = hasNotification
+        XC_MethodHook secondArgHook = new XC_MethodHook() {
+            @Override
+            protected void beforeHookedMethod(MethodHookParam param) {
+                if (!isEnabled()) return;
+                forceNoNotificationFields(param.thisObject);
+                if (param.args != null && param.args.length > 1 && param.args[1] instanceof Boolean && Boolean.TRUE.equals(param.args[1])) {
+                    param.args[1] = false;
+                }
+            }
 
-        // Классы анимаций часов
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                if (!isEnabled()) return;
+                forceNoNotificationFields(param.thisObject);
+            }
+        };
+
+        // 1. Контроллеры уведомлений и фокуса
+        hookAllByName(cl, "com.android.keyguard.clock.KeyguardClockContainer", "setHasNotification", firstArgHook);
+        hookAllByName(cl, "com.android.keyguard.clock.MiuiClockController", "setHasNotification", firstArgHook);
+        hookAllByName(cl, "com.android.keyguard.clock.MiuiClockController", "setHasNotifications", firstArgHook);
+        hookAllByName(cl, "com.android.keyguard.panel.KeyguardPanelViewController", "onUpdateNotificationState", firstArgHook);
+
+        // 2. AnimationHelper (уведомления + переход в AOD с уведомлениями/плеером!)
+        hookAllByName(cl, "com.android.keyguard.clock.animation.AnimationHelper", "doAnimationToNotification", firstArgHook);
+        hookAllByName(cl, "com.android.keyguard.clock.animation.AnimationHelper", "doAnimationToAod", secondArgHook);
+
+        // 3. Классы анимаций стилей часов
         String[] clockClasses = {
             "com.android.keyguard.clock.animation.ClockBaseAnimation",
             "com.android.keyguard.clock.animation.ColorAnimationBaseClock",
@@ -95,17 +120,26 @@ public class MainHook implements IXposedHookLoadPackage {
             "com.android.keyguard.clock.animation.magazine.MagazineBaseClockAnimation"
         };
 
-        String[] methods = {
+        String[] firstArgMethods = {
             "doAnimationToNotification",
-            "doAnimationToAodInner",
-            "setToState",
-            "updateTimeViewOnConfigChange",
+            "updateFocusNotification",
             "initClockViews"
         };
 
+        String[] secondArgMethods = {
+            "doAnimationToAod",
+            "doAnimationToFullScreenAod",
+            "doAnimationToAodInner",
+            "setToState",
+            "updateTimeViewOnConfigChange"
+        };
+
         for (String clsName : clockClasses) {
-            for (String mName : methods) {
-                hookAllByName(cl, clsName, mName, clockAnimHook);
+            for (String mName : firstArgMethods) {
+                hookAllByName(cl, clsName, mName, firstArgHook);
+            }
+            for (String mName : secondArgMethods) {
+                hookAllByName(cl, clsName, mName, secondArgHook);
             }
         }
     }
