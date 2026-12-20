@@ -49,8 +49,6 @@ public class MainHook implements IXposedHookLoadPackage {
             return;
         }
 
-        XposedBridge.log("LockHyperClock: SystemUI loaded, installing direct hooks...");
-
         final ClassLoader cl = lpparam.classLoader;
 
         XC_MethodHook clockAnimHook = new XC_MethodHook() {
@@ -71,10 +69,20 @@ public class MainHook implements IXposedHookLoadPackage {
                     }
                 }
             }
+
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                if (!isEnabled()) return;
+                forceNoNotificationFields(param.thisObject);
+            }
         };
 
         // Главный источник сигнала для всех часов HyperOS 3
         hookAllByName(cl, "com.android.keyguard.clock.KeyguardClockContainer", "setHasNotification", clockAnimHook);
+        hookAllByName(cl, "com.android.keyguard.clock.KeyguardClockContainer", "onFinishInflate", clockAnimHook);
+        hookAllByName(cl, "com.android.keyguard.clock.KeyguardClockContainer", "onAttachedToWindow", clockAnimHook);
+        hookAllByName(cl, "com.android.keyguard.clock.KeyguardClockContainer", "updateClockView", clockAnimHook);
+        hookAllByName(cl, "com.android.keyguard.clock.MiuiClockController", "updateClockView", clockAnimHook);
         hookAllByName(cl, "com.android.keyguard.clock.animation.AnimationHelper", "doAnimationToNotification", clockAnimHook);
 
         // Классы анимаций часов
@@ -91,7 +99,8 @@ public class MainHook implements IXposedHookLoadPackage {
             "doAnimationToNotification",
             "doAnimationToAodInner",
             "setToState",
-            "updateTimeViewOnConfigChange"
+            "updateTimeViewOnConfigChange",
+            "initClockViews"
         };
 
         for (String clsName : clockClasses) {
@@ -107,7 +116,6 @@ public class MainHook implements IXposedHookLoadPackage {
             for (Method m : clazz.getDeclaredMethods()) {
                 if (m.getName().equals(methodName)) {
                     XposedBridge.hookMethod(m, callback);
-                    XposedBridge.log("LockHyperClock: Hooked " + className + "." + methodName);
                 }
             }
         } catch (Throwable ignored) {}
