@@ -4,6 +4,8 @@
   <p><b>LSPosed module for Xiaomi HyperOS 3</b> — keeps big lockscreen & Fullscreen AOD clocks big when notifications arrive.</p>
 </div>
 
+> [!WARNING] the project is in beta and may have bugs
+
 ### Features
 * Prevents large lockscreen clocks (`OverSize`, `Rhombus`, `ClassicMax`, `Magazine`, etc.) from shrinking on notifications or media player
 * Works on Fullscreen AOD
@@ -12,7 +14,7 @@
 * Built-in cat for moral support
 
 ### Notes & Known Issues
-* > [!WARNING]**Requirements:** Root (**Magisk / KernelSU / APatch**) + **LSPosed** installed on **HyperOS 3**.
+* **Requirements:** Root (**Magisk / KernelSU / APatch**) + **LSPosed** installed on **HyperOS 3**.
 * **HyperLight recommended:** Pair this with **HyperLight** (*Stacked Notifications* + downward offset), otherwise stock notifications will overlap the big clock.
 * If `SystemUI` reloads the lockscreen theme/editor and shrinks the clock once, just tap `↻ SystemUI` in the app.
 * Tested on **Xiaomi 14 Ultra (HyperOS 3)**.
