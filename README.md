@@ -12,7 +12,7 @@
 * Built-in cat for moral support
 
 ### Notes & Known Issues
-* **Requirements:** Root (**Magisk / KernelSU / APatch**) + **LSPosed** installed on **HyperOS 3**.
+* > [!WARNING]**Requirements:** Root (**Magisk / KernelSU / APatch**) + **LSPosed** installed on **HyperOS 3**.
 * **HyperLight recommended:** Pair this with **HyperLight** (*Stacked Notifications* + downward offset), otherwise stock notifications will overlap the big clock.
 * If `SystemUI` reloads the lockscreen theme/editor and shrinks the clock once, just tap `↻ SystemUI` in the app.
 * Tested on **Xiaomi 14 Ultra (HyperOS 3)**.
